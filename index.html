@@ -192,8 +192,11 @@ li.caut{color:#8a6a00;font-weight:600}
 <div class="sugRow"><button type="button" class="tog sugT" id="sugSTog" role="switch" aria-checked="false"><span class="sw"></span><span>Sugestão de alto-falantes</span></button><button type="button" class="sugX" id="sugSX" aria-label="Expandir lista" hidden>▾</button></div>
 <div id="sugS" class="sug" hidden></div>
 <button type="button" class="tog" id="acTog" role="switch" aria-checked="false" style="margin-top:8px"><span class="sw"></span><span>Usar todos os canais</span></button>
-<div id="acOpts" hidden><div class="range" id="acManBox" style="margin-top:8px"><label for="acMan" class="unit">Canais do amplificador</label><input type="number" id="acMan" min="1" max="16" style="width:80px" inputmode="numeric"></div><p class="unit" id="acNote" style="margin:6px 0 0"></p></div>
-<div id="aOpts" hidden><label for="ampB" class="lbl">Marca</label><select id="ampB"></select>
+<div id="acOpts" hidden><div class="range" id="acManBox" style="margin-top:8px"><label for="acMan" class="unit">Canais do amplificador</label><input type="number" id="acMan" min="1" max="16" style="width:80px" inputmode="numeric"></div><p class="unit" id="acNote" style="margin:6px 0 0"></p><button type="button" class="tog" id="chTog" role="switch" aria-checked="false" style="margin-top:10px"><span class="sw"></span><span>Caixas diferentes por canal (um ambiente por canal)</span></button><div id="chList" hidden style="margin-top:8px"></div></div>
+<div id="aOpts" hidden><label for="ampQ" class="lbl">Buscar por potência por canal</label>
+<div class="range"><input type="number" id="ampQ" min="0" step="50" inputmode="numeric" placeholder="ex.: 800" style="width:110px"><span class="unit">W em</span><select id="ampQz" aria-label="Impedância da busca" style="width:auto"><option value="0">qualquer Ω</option><option value="8">8 Ω</option><option value="4">4 Ω</option><option value="2">2 Ω</option></select></div>
+<div id="ampQR" class="sug" hidden></div>
+<label for="ampB" class="lbl" style="margin-top:12px">Marca</label><select id="ampB"></select>
 <label for="ampM" class="lbl">Modelo</label><select id="ampM"></select><button type="button" class="tog" id="brTog" role="switch" aria-checked="false" style="margin-top:10px" hidden><span class="sw"></span><span>Usar em bridge</span></button><p class="unit" id="ampInfo" style="margin:8px 0 0"></p>
 <details style="margin-top:12px"><summary class="lbl" style="cursor:pointer;margin:0">Cadastrar amplificador</summary>
 <div class="addf"><label for="aaB">Marca</label><input id="aaB" placeholder="ex.: Next Pro">
@@ -273,7 +276,7 @@ li.caut{color:#8a6a00;font-weight:600}
 {
 const $=id=>document.getElementById(id);
 const ZS=[2,4,6,8,16];
-let st={useAmp:false,ampB:'',ampM:'',flex:false,pch4:'',pch2:'',mount:'embutir',hs:2.2,uni:true,gab:true,page:'imp',cL:8,cW:4,cH:2.8,ear:1.2,cAng:90,crit:'eq',spc:'auto',useModel:false,brand:'JBL',model:'',n:4,z:8,min:4,max:8,pspk:50,pch:100,res:true,cabL:20,cabD:2.5,cabA:1.5,trafo:false,vline:70,tap:10,sel:null},cur=null;
+let st={ampQ:'',ampQz:'0',useAmp:false,ampB:'',ampM:'',flex:false,pch4:'',pch2:'',mount:'embutir',hs:2.2,uni:true,gab:true,page:'imp',cL:8,cW:4,cH:2.8,ear:1.2,cAng:90,crit:'eq',spc:'auto',useModel:false,brand:'JBL',model:'',n:4,z:8,min:4,max:8,pspk:50,pch:100,res:true,cabL:20,cabD:2.5,cabA:1.5,trafo:false,vline:70,tap:10,sel:null},cur=null;
 const DEF=JSON.parse(JSON.stringify(st));
 try{const s=JSON.parse(localStorage.getItem('imp-calc2')||'null');if(s)st={...st,...s}}catch(e){}
 if(st.res===undefined)st.res=true;if(st.gab===undefined)st.gab=true;if(st.mount===undefined){st.mount='embutir';st.hs=2.2;st.uni=true}if(st.cL===undefined){st.page='imp';st.cL=8;st.cW=4;st.cH=2.8;st.ear=1.2;st.cAng=90;st.crit='eq';st.spc='auto'}if(st.vline===undefined){st.trafo=false;st.vline=70;st.tap=10}if(st.cabA===undefined){st.cabL=20;st.cabD=2.5;st.cabA=1.5}if(st.pspk===undefined)st.pspk=50;if(st.pch===undefined)st.pch=100;
@@ -350,7 +353,8 @@ const rTag=r=>{const A=AP();return r>=A.lo&&r<=A.hi?['ok',st.app==='leve'?'adequ
 const rScore=r=>{const A=AP();return r>=A.lo&&r<=A.hi?Math.abs(r-A.c)*.1:1+(r<A.lo?(A.lo-r)*2:(r-A.hi))};
 const divs=n=>{const o=[];for(let k=1;k<=n;k++)if(n%k===0)o.push(k);return o};
 // distribui canais sobrando para as salas que precisam (so divisoes exatas, para cada canal ficar igual)
-function mrEval(av,z,pk,mn,mx,C){const R=rooms(),nr=R.length,ev=(r,k)=>withSt(roomCab(r),()=>split(av,1,r.n/k,z,pk,mn,mx));
+const roomM=r=>r&&r.mb&&r.mm?allModels().find(x=>x.b===r.mb&&x.m===r.mm)||null:null;
+function mrEval(av,z,pk,mn,mx,C,ign){const R=rooms(),nr=R.length,ev=(r,k)=>{const m=ign?null:roomM(r);return withSt(roomCab(r),()=>split(av,1,r.n/k,m&&m.z?m.z:z,m&&m.p?m.p:pk,mn,mx))};
   const ks=R.map(()=>1),xs=R.map(r=>ev(r,1));let spare=Math.max(0,(C||nr)-nr);
   while(spare>0){let best=null;
     R.forEach((r,i)=>{const cs=xs[i]?xs[i].sc:1e9;if(cs<1)return;
@@ -377,7 +381,7 @@ function sugSpkMr(){
     allModels().filter(ok).forEach(m=>{const t=(+st.vline===100?m.t100:m.t70)||[];const fit=t.filter(x=>nm*x*1.25<=pc);if(!fit.length)return;const tap=Math.max(...fit);L.push({m,sc:-tap,sub:`TAP ${fmt(tap)} W · sala maior: ${nm} × ${fmt(tap)} W de ${fmt(pc)} W`,tag:['ok','atende']})});
     L.sort((x,y)=>x.sc-y.sc);return L.length?{L:L.slice(0,8),head:`Com ${fmt(pc)} W por canal em linha de ${st.vline} V:`}:{msg:'Nenhum modelo com TAPs cadastrados cabe nessa potência.'}}
   if(!av.p8&&!av.p4&&!av.p2)return {msg:'Escolha o amplificador ou informe a potência do canal para sugerir alto-falantes.'};
-  allModels().filter(ok).forEach(m=>{if(!m.z||!m.p)return;const e=mrEval(av,m.z,m.p,st.min,st.max,curAmp()?chOf(curAmp()):0);if(!e)return;L.push({m,sc:e.sc,r:e.r,sub:`${fmt(m.z)} Ω · ${fmt(m.p)} W · ${m.tipo||''} · ${mrSub(e.xs)}`,tag:rTag(e.r)})});
+  allModels().filter(ok).forEach(m=>{if(!m.z||!m.p)return;const e=mrEval(av,m.z,m.p,st.min,st.max,curAmp()?chOf(curAmp()):0,1);if(!e)return;L.push({m,sc:e.sc,r:e.r,sub:`${fmt(m.z)} Ω · ${fmt(m.p)} W · ${m.tipo||''} · ${mrSub(e.xs)}`,tag:rTag(e.r)})});
   L.sort((x,y)=>x.sc-y.sc||y.m.p-x.m.p);
   return L.length?{L:L.slice(0,8),head:`Caixas que ficam bem em todas as ${R.length} salas com este amplificador:`}:{msg:'Nenhum modelo cadastrado fica ideal em todas as salas com este amplificador.'}}
 function sugAmps(){
@@ -593,6 +597,15 @@ function renderAmp(){
   $('ampB').innerHTML=bs.map(b=>`<option${b===st.ampB?' selected':''}>${b}</option>`).join('');
   const ms=allAmps().filter(x=>x.b===st.ampB);
   $('ampM').innerHTML=`<option value="">Escolha o modelo</option>`+ms.map(x=>`<option value="${x.m.replace(/"/g,'&quot;')}"${x.m===st.ampM?' selected':''}>${x.m}${x.br?' · aceita bridge':''}</option>`).join('');
+  {const q=+st.ampQ||0,box=$('ampQR');if(document.activeElement!==$('ampQ'))$('ampQ').value=st.ampQ||'';$('ampQz').value=st.ampQz||'0';
+    if(!(q>0)){box.hidden=true;box.innerHTML=''}else{
+      const zs=st.ampQz==='0'||!st.ampQz?[8,4,2]:[+st.ampQz],rows=[];
+      ampPool().forEach(x=>{const vs=[[8,x.p8],[4,x.p4],[2,x.p2]].filter(t=>t[1]>0&&zs.includes(t[0]));if(!vs.length)return;
+        vs.sort((m,n)=>Math.abs(m[1]-q)-Math.abs(n[1]-q)||n[1]-m[1]);rows.push({x,z:vs[0][0],v:vs[0][1],d:Math.abs(vs[0][1]-q)})});
+      rows.sort((m,n)=>m.d-n.d||n.v-m.v);const top=rows.slice(0,8);
+      box.hidden=false;
+      box.innerHTML=top.length?`<p class="unit" style="margin:0">Mais próximos de ${fmt(q)} W por canal${rows.length>top.length?` (8 de ${rows.length})`:''}:</p>`+top.map(t=>{const dv=t.v-q,tx=dv===0?'exato':`${dv>0?'+':'−'}${fmt(Math.abs(dv))} W`;
+        return `<button type="button" class="chip" data-q="${encodeURIComponent(t.x.b+'|'+t.x.m)}" style="text-align:left;white-space:normal;padding:8px 12px"><b>${t.x.b} ${t.x.m}</b><br><span class="unit">${fmt(t.v)} W em ${t.z} Ω · ${tx}</span></button>`}).join(''):'<p class="unit" style="margin:0">Nenhum amplificador com potência cadastrada nessa impedância.</p>'}}
   const fv=(v,z)=>v==null?`${z}: não informado`:v===0?`não trabalha em ${z}`:`${fmt(v)} W em ${z}`;$('ampInfo').textContent=a?`${fv(a.p8,'8 Ω')} · ${fv(a.p4,'4 Ω')} · ${fv(a.p2,'2 Ω')} (por canal${a.isBr?' em bridge':''})${a.v70?` · linha 70/100 V: ${fmt(a.v70)} W`:''}${a.note?' · '+a.note:''}`:'';
   {const ba=baseAmp();$('brTog').hidden=!(ba&&ba.br);$('brTog').setAttribute('aria-checked',!!(ba&&ba.br&&st.bridge))}
   $('flexTog').hidden=!!a;$('flexTog').setAttribute('aria-checked',!!st.flex);
@@ -1197,47 +1210,64 @@ function roomCab(r){return {cabL:hasV(r.cabL)?r.cabL:st.cabL,cabD:hasV(r.cabD)?r
 const grpTot=r=>{const c=roomCab(r);return (+c.cabL||0)?(+c.cabL)+Math.max(0,r.n-1)*(+c.cabD||0):0};
 const cabList=()=>st.multi?rooms():(acOn()?chGroups():[]);
 let PROJTOT=0,PROJN=0;const projCab=()=>{const L=cabList();PROJN=L.length;PROJTOT=L.reduce((s,r)=>s+grpTot(r),0);return PROJTOT};
-function roomPick(R){Object.assign(st,roomCab(R));st.n=st.multi?R.n/(R.k||1):R.n;st.sel=R.sel;const list=configs();if(!list.find(x=>x.id===st.sel))st.sel=list[0].id;R.sel=st.sel;return {list,c:list.find(x=>x.id===st.sel)}}
+function roomPick(R){GRPACT=true;Object.assign(st,roomCab(R));chApply(R);st.n=st.multi?R.n/(R.k||1):R.n;st.sel=R.sel;const list=configs();if(!list.find(x=>x.id===st.sel))st.sel=list[0].id;R.sel=st.sel;return {list,c:list.find(x=>x.id===st.sel)}}
 function ampChk(){const a=curAmp(),R=rooms(),nr=R.length;if(!a)return '';const ch=chOf(a),u=R.reduce((s,r)=>s+(r.k||1),0);return ch>=nr?`<li class="ok">${a.b} ${a.m}: ${ch} canais para ${nr} salas${u>nr?`, ${u} em uso (as salas maiores recebem mais de um canal)`:', um canal por sala'}${ch>u?` (sobra${ch-u>1?"m":""} ${ch-u})`:''}.</li>`:`<li class="warn">${a.b} ${a.m} tem ${ch} ${ch>1?'canais':'canal'} para ${nr} salas: falta${nr-ch>1?'m':''} ${nr-ch} ${nr-ch>1?'canais':'canal'}. Use um multicanal maior ou mais um amplificador.</li>`}
 const acOn=()=>!!st.allCh&&!st.multi;
 const acCh=()=>{const a=curAmp();return a?chOf(a):Math.max(1,Math.min(16,+st.acMan||2))};
-function chGroups(){const k=Math.max(1,Math.min(acCh(),st.n)),b=Math.floor(st.n/k),x=st.n%k;if(!Array.isArray(st.CG))st.CG=[];
+let GRPACT=false;
+const MKEYS=['brand','model','useModel','z','pspk','trafo','vline','tap','cAng','mount'];
+const mSnap=()=>{const o={};MKEYS.forEach(k=>o[k]=st[k]);return o};
+function chApply(g){if(g&&g.mb&&g.mm&&((st.chMod&&acOn()&&g.isCh)||(st.multi&&!g.isCh))){st.useModel=true;st.brand=g.mb;st.model=g.mm;applyModel()}}
+function chRows(){chGroups();return st.CG.slice(0,acCh())}
+function chGroups(){if(!Array.isArray(st.CG))st.CG=[];
+  if(st.chMod){const A=acCh();
+    if(!GRPACT&&st.n!==st.chSum){const k=Math.max(1,Math.min(A,st.n)),b=Math.floor(st.n/k),x=st.n%k;for(let i=0;i<A;i++){if(!st.CG[i])st.CG[i]={};st.CG[i].q=i<k?b+(i<x?1:0):0}}
+    let sum=0;for(let i=0;i<A;i++){if(!st.CG[i])st.CG[i]={};const g=st.CG[i],q=Math.max(0,Math.min(99,Math.floor(+g.q||0)));g.q=q;if(g.n!==q){g.n=q;g.sel=null}g.isCh=true;g.lbl=`Canal ${i+1}`;sum+=q}
+    if(sum<1){st.CG[0].q=1;st.CG[0].n=1;st.CG[0].sel=null;sum=1}
+    st.chSum=sum;if(!GRPACT)st.n=sum;return st.CG.slice(0,A).filter(g=>g.n>0)}
+  const k=Math.max(1,Math.min(acCh(),st.n)),b=Math.floor(st.n/k),x=st.n%k;
   for(let i=0;i<k;i++){const n=b+(i<x?1:0);if(!st.CG[i])st.CG[i]={};if(st.CG[i].n!==n){st.CG[i].n=n;st.CG[i].sel=null}st.CG[i].isCh=true;st.CG[i].lbl=`Canal ${i+1}`}return st.CG.slice(0,k)}
 function roomKsCur(){const R=rooms(),a=curAmp(),pk=+st.pspk||0;let ks=R.map(()=>1);
   if(a&&!st.trafo&&pk&&chOf(a)>R.length&&R.every(r=>r.n>0)){const e=mrEval(avOf(a),st.z,pk,st.min,st.max,chOf(a));if(e)ks=e.ks}return ks}
 function groups(){if(!st.multi)return acOn()?chGroups():[];const R=rooms(),ks=roomKsCur();return R.map((r,i)=>(r.k=ks[i],r.lbl=r.k>1?`Sala ${i+1} (${r.k} canais × ${r.n/r.k} caixas)`:`Sala ${i+1}`,r))}
 const chTxt=(r,i)=>{if(!st.multi)return `canal ${i+1} do amplificador`;const R=rooms();let c0=1;for(let j=0;j<i;j++)c0+=R[j].k||1;const k=r.k||1;return k>1?`canais ${c0} a ${c0+k-1} do amplificador, ${r.n/k} caixas em cada: ligue igual nos ${k} canais`:`canal ${c0} do amplificador`};
 function renderRooms(){
-  projCab();const keep={n:st.n,sel:st.sel,cur,cabL:st.cabL,cabD:st.cabD},R=groups(),ac=acOn();let html='',sum='',need=false;
+  projCab();const keep={n:st.n,sel:st.sel,cur,cabL:st.cabL,cabD:st.cabD,mk:mSnap()},R=groups(),ac=acOn();let html='',sum='',need=false;
   R.forEach((r,i)=>{const {list,c}=roomPick(r);need=need||st.need;let res,fig,op='';
     if(st.trafo){renderTrafo();res=$('result').innerHTML;fig=$('fig').innerHTML;sum+=`<li><b>${r.lbl}</b> · ${r.n} alto-falante${r.n>1?'s':''} · linha ${st.vline} V · ${fmt(trafo().P)} W</li>`}
     else{res=resHTML(c);draw(c);fig=$('fig').innerHTML;op=`<div class="opts">${list.map(x=>`<button type="button" class="opt" data-room="${i}" data-id="${x.id}" aria-pressed="${x.id===st.sel}"><span>${x.name}<small>${TAG[x.st]}${x.r?' · com resistor':''}</small></span><b>${fmt(x.zt+cabR())} Ω</b></button>`).join('')}</div>`;
       const al=(ampLines(c).find(l=>l.amp)||{}).amp;sum+=`<li class="${c.st!=='ok'||al==='low'?'warn':''}"><b>${r.lbl}</b> · ${r.n} alto-falante${r.n>1?'s':''} · ${fmt(c.zt+cabR())} Ω · ${TAG[c.st].toLowerCase()}${al==='low'?' · amplificador insuficiente':al==='ok'?' · potência ideal':''}</li>`}
     html+=`<section class="room"><h2 class="roomH">${r.lbl}</h2><p class="roomS">${r.n} alto-falante${r.n>1?'s':''}${mlabel()?` · ${mlabel()}`:''} · ${chTxt(r,i)}</p><div class="roomGrid"><div class="scroll">${fig}</div><div class="result">${res}</div></div>${op?`<p class="lbl" style="margin:12px 0 0">Opções de ligação · ${r.lbl.toLowerCase()}</p>${op}`:''}</section>`});
-  st.n=keep.n;st.sel=keep.sel;cur=keep.cur;st.cabL=keep.cabL;st.cabD=keep.cabD;st.need=need;
+  st.n=keep.n;st.sel=keep.sel;cur=keep.cur;st.cabL=keep.cabL;st.cabD=keep.cabD;Object.assign(st,keep.mk);GRPACT=false;st.need=need;
   $('roomsOut').innerHTML=html;
   $('fig').innerHTML=`<div class="result" style="position:static"><p class="cname" style="margin-top:0">${ac?`Resumo dos ${R.length} canais`:`Resumo das ${R.length} salas`}</p><ul class="msum">${sum}${ac?'':ampChk()}${PROJTOT?`<li><b>Total geral de cabo do projeto:</b> ${fmt(PROJTOT)} m</li>`:''}</ul><p class="unit" style="margin:8px 0 0">${ac?'Esquema e descritivo de cada canal logo abaixo.':'Esquema e descritivo de cada sala logo abaixo.'}</p></div>`;
 }
 function renderMr(){
   const on=!!st.multi,R=on?rooms():[];
-  $('mrTog').setAttribute('aria-checked',on);$('mrOpts').hidden=!on;$('nBox').hidden=on;$('cNBox').hidden=on;
+  $('mrTog').setAttribute('aria-checked',on);$('mrOpts').hidden=!on;{const cm=!on&&acOn()&&!!st.chMod;$('nBox').hidden=on||cm;$('cNBox').hidden=on||cm}
   if(on){if(document.activeElement!==$('nr'))$('nr').value=R.length;
-    if(!$('rList').contains(document.activeElement))$('rList').innerHTML=R.map((r,i)=>`<div class="rrow"><b>Sala ${i+1}</b><div class="step"><button type="button" data-rm="${i}" aria-label="Menos">−</button><input type="number" min="1" max="32" value="${r.n}" data-rn="${i}" inputmode="numeric"><button type="button" data-rp="${i}" aria-label="Mais">+</button></div><span class="unit">alto-falantes</span></div>`).join('');
+    if(!$('rList').contains(document.activeElement))$('rList').innerHTML=R.map((r,i)=>`<div class="rrow"><b>Sala ${i+1}</b><div class="step"><button type="button" data-rm="${i}" aria-label="Menos">−</button><input type="number" min="1" max="32" value="${r.n}" data-rn="${i}" inputmode="numeric"><button type="button" data-rp="${i}" aria-label="Mais">+</button></div><span class="unit">alto-falantes</span><div style="flex-basis:100%;display:grid;gap:6px"><select data-rb="${i}" aria-label="Marca da caixa da sala ${i+1}"><option value="">Modelo do projeto (campo de caixas acima)</option>${brands().map(b=>`<option${b===r.mb?' selected':''}>${b}</option>`).join('')}</select>${r.mb?`<select data-rmd="${i}" aria-label="Modelo da caixa da sala ${i+1}"><option value="">Escolha o modelo</option>${allModels().filter(x=>x.b===r.mb).map(x=>`<option value="${x.m.replace(/"/g,'&quot;')}"${x.m===r.mm?' selected':''}>${x.m}</option>`).join('')}</select>`:''}</div></div>`).join('');
     if(!$('covRIn').contains(document.activeElement))$('covRIn').innerHTML=R.map((r,i)=>`<div class="rrow"><b>Sala ${i+1}</b><span class="unit">${r.n} alto-falante${r.n>1?'s':''}</span><div class="rdims"><label>Comprimento<input type="number" min="0" step="0.5" value="${r.L||''}" data-rf="L" data-ri="${i}" inputmode="decimal"></label><label>Largura<input type="number" min="0" step="0.5" value="${r.W||''}" data-rf="W" data-ri="${i}" inputmode="decimal"></label><label>Altura<input type="number" min="0" step="0.1" value="${r.H||''}" data-rf="H" data-ri="${i}" inputmode="decimal"></label></div></div>`).join('')}
   const acx=acOn(),cg=on||acx;$('cabOne').hidden=cg;$('cabRooms').hidden=!cg;
   if(cg){const CL=on?R:chGroups();
-    if(!$('cabRooms').contains(document.activeElement))$('cabRooms').innerHTML=CL.map((r,i)=>{const sd=r.isCh?0:sugD(r),nm=r.isCh?`Canal ${i+1}`:`Sala ${i+1}`;
+    if(!$('cabRooms').contains(document.activeElement))$('cabRooms').innerHTML=CL.map((r,i)=>{const sd=r.isCh?0:sugD(r),nm=r.isCh?r.lbl:`Sala ${i+1}`;
     return `<div class="rrow" style="flex-direction:column;align-items:stretch;gap:4px"><b>${nm} · ${r.n} alto-falante${r.n>1?'s':''}</b>
 <label class="unit">Distância do amplificador até o primeiro alto-falante<div class="range"><input type="number" min="0" step="0.5" value="${hasV(r.cabL)?r.cabL:(st.cabL||'')}" data-cl="${i}" placeholder="m" style="width:110px" inputmode="decimal"><span class="unit">m</span></div></label>
 ${r.n>1?`<label class="unit">Distância entre os alto-falantes<div class="range"><input type="number" min="0" step="0.1" value="${hasV(r.cabD)?r.cabD:''}" data-cd="${i}" placeholder="${sd?fmt(sd):(r.isCh&&+st.cabD?fmt(+st.cabD):'m')}" style="width:110px" inputmode="decimal"><span class="unit">m</span>${!r.isCh&&hasV(r.cabD)&&sd&&+r.cabD!==sd?`<button type="button" class="chip" data-cs="${i}">Usar sugestão: ${fmt(sd)} m</button>`:''}</div></label>
 <span class="unit">${hasV(r.cabD)?'Valor digitado por você.':r.isCh?'Se ficar vazio, vale a distância da seção de cabo comum acima.':sd?`Sugestão pela cobertura da sala (${fmt(+r.L||0)} × ${fmt(+r.W||0)} m): ${fmt(sd)} m.`:'Informe o tamanho da sala na aba Cobertura para receber a sugestão.'}</span>`:''}
 <span class="calc">Distância total: <b data-ct="${i}"></b></span></div>`}).join('')+`<p class="calc" style="margin:6px 0 0">Total geral de cabo do projeto: <b id="cabAll"></b></p>`;
     CL.forEach((r,i)=>{const e=$('cabRooms').querySelector(`[data-ct="${i}"]`);if(e)e.textContent=fmt(grpTot(r))+' m'});const ea=$('cabAll');if(ea)ea.textContent=fmt(projCab())+' m'}
+  {const cmOn=!on&&!!st.allCh,cm=cmOn&&!!st.chMod;$('chTog').hidden=!cmOn;$('chTog').setAttribute('aria-checked',cm);$('chList').hidden=!cm;
+    if(cm){const ae=document.activeElement;if(!(ae&&ae.matches&&ae.matches('input')&&$('chList').contains(ae))){const RW=chRows(),bs=brands();
+      $('chList').innerHTML=RW.map((g,i)=>{const ms=g.mb?allModels().filter(x=>x.b===g.mb):[];
+        return `<div class="rrow" style="flex-direction:column;align-items:stretch;gap:6px"><b>Canal ${i+1}</b><div class="range"><div class="step"><button type="button" data-cqd="${i}" aria-label="Menos">−</button><input type="number" min="0" max="99" value="${g.q}" data-cqn="${i}" inputmode="numeric"><button type="button" data-cqi="${i}" aria-label="Mais">+</button></div><span class="unit">caixas</span></div>
+<select data-cqb="${i}" aria-label="Marca da caixa do canal ${i+1}"><option value="">Modelo do projeto (campo de caixas acima)</option>${bs.map(b=>`<option${b===g.mb?' selected':''}>${b}</option>`).join('')}</select>
+${g.mb?`<select data-cqm="${i}" aria-label="Modelo da caixa do canal ${i+1}"><option value="">Escolha o modelo</option>${ms.map(x=>`<option value="${x.m.replace(/"/g,'&quot;')}"${x.m===g.mm?' selected':''}>${x.m}</option>`).join('')}</select>`:''}</div>`}).join('')}}}
   $('covRIn').hidden=!on;$('cDims').hidden=on;
   const ac=acOn(),g=on||ac;$('roomsOut').hidden=!g;$('result').hidden=g;$('optTitle').hidden=g;$('opts').hidden=g;
   $('acTog').setAttribute('aria-checked',!!st.allCh&&!on);$('acTog').disabled=on;$('acOpts').hidden=!(st.allCh||on);$('acManBox').hidden=on||!!curAmp();
   if(document.activeElement!==$('acMan'))$('acMan').value=st.acMan||2;
-  $('acNote').textContent=on?'No modo salas cada sala já usa um canal do amplificador.':(()=>{const k=Math.min(acCh(),st.n),G=chGroups();return st.n<2?'Com 1 alto-falante só um canal é usado.':`${st.n} alto-falantes em ${k} ${k>1?'canais':'canal'}: ${G.map(x=>x.n).join(' + ')}.${acCh()>st.n?` Sobram ${acCh()-st.n} canais.`:''}${G.some(x=>x.n!==G[0].n)?' Os canais ficam com quantidades diferentes: o volume pode variar entre eles.':''}`})();
+  $('acNote').textContent=on?'No modo salas cada sala já usa um canal do amplificador.':st.chMod?'Defina abaixo a quantidade e o modelo de caixa de cada canal. Canais com 0 caixas ficam sem uso.':(()=>{const k=Math.min(acCh(),st.n),G=chGroups();return st.n<2?'Com 1 alto-falante só um canal é usado.':`${st.n} alto-falantes em ${k} ${k>1?'canais':'canal'}: ${G.map(x=>x.n).join(' + ')}.${acCh()>st.n?` Sobram ${acCh()-st.n} canais.`:''}${G.some(x=>x.n!==G[0].n)?' Os canais ficam com quantidades diferentes: o volume pode variar entre eles.':''}`})();
 }
 const arHTML=()=>st.ampRev?`<div class="caution"><b>⚠ Revise o amplificador</b>A quantidade de alto-falantes mudou pela cobertura sonora (${st.ampRev}). Confira se o amplificador ainda atende, ou escolha outro na sugestão.<div class="chips" style="margin-top:8px"><button type="button" class="chip pri" data-arv="go">Ver sugestão de amplificadores</button><button type="button" class="chip" data-arv="x">Dispensar</button></div></div>`:'';
 function arModal(){if(!st.ampRev)return;const d=document.createElement('div');d.className='mdl';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.innerHTML=arHTML().replace('data-arv="x">Dispensar','data-arv="ok">OK');d.onclick=e=>{const b=e.target.closest('[data-arv]');if(e.target===d||b)d.remove();if(b&&b.dataset.arv==='ok')e.stopPropagation()};document.body.appendChild(d);setTimeout(()=>{const b=d.querySelector('[data-arv="ok"]');b&&b.focus()},0)}
@@ -1346,7 +1376,7 @@ const setNr=v=>{st.nr=Math.max(2,Math.min(12,Math.round(v)||2));rooms();$('rList
 $('rMinus').onclick=()=>setNr((+st.nr||2)-1);$('rPlus').onclick=()=>setNr((+st.nr||2)+1);$('nr').onchange=e=>setNr(+e.target.value);
 const setRn=(i,v)=>{const R=rooms();R[i].n=Math.max(1,Math.min(32,Math.round(v)||1));R[i].sel=null;$('rList').innerHTML='';$('covRIn').innerHTML='';$('cabRooms').innerHTML='';render()};
 $('rList').onclick=e=>{const m=e.target.closest('[data-rm]'),p=e.target.closest('[data-rp]');if(m)setRn(+m.dataset.rm,rooms()[+m.dataset.rm].n-1);if(p)setRn(+p.dataset.rp,rooms()[+p.dataset.rp].n+1)};
-$('rList').onchange=e=>{const t=e.target.closest('[data-rn]');if(t)setRn(+t.dataset.rn,+t.value)};
+$('rList').onchange=e=>{const t=e.target.closest('[data-rn]');if(t){setRn(+t.dataset.rn,+t.value);return}const b=e.target.closest('[data-rb]'),m=e.target.closest('[data-rmd]'),R=rooms();if(b){const r=R[+b.dataset.rb];if(r){r.mb=b.value;r.mm='';r.sel=null;$('rList').innerHTML='';render()}}else if(m){const r=R[+m.dataset.rmd];if(r){r.mm=m.value;r.sel=null;$('rList').innerHTML='';render()}}};
 $('cabRooms').oninput=e=>{const a=e.target.closest('[data-cl]'),b=e.target.closest('[data-cd]');const R=cabList();if(a)R[+a.dataset.cl].cabL=a.value;if(b)R[+b.dataset.cd].cabD=b.value;render()};
 $('cabRooms').onchange=()=>{$('cabRooms').innerHTML='';render()};
 $('cabRooms').onclick=e=>{const b=e.target.closest('[data-cs]');if(b){cabList()[+b.dataset.cs].cabD='';$('cabRooms').innerHTML='';render()}};
@@ -1359,11 +1389,18 @@ $('sugATog').onclick=()=>{st.sugA=!st.sugA;st.sugCol=false;if(!st.sugA&&st.sugK)
 $('sugSTog').onclick=()=>{st.sugS=!st.sugS;st.sugCol=false;if(!st.sugS&&st.sugK){st.n=st.sugK.total;st.sugK=null}if(st.sugS)st.sugA=false;render()};
 $('sugA').onclick=e=>{if(e.target.closest('[data-open]')){st.sugCol=false;render();return}const b=e.target.closest('[data-amp]');if(!b)return;const t0=decodeURIComponent(b.dataset.amp),B=t0.slice(0,t0.indexOf('|')),M=t0.slice(t0.indexOf('|')+1),hit=ampPool().find(a=>a.b===B&&a.m===M);st.useAmp=true;st.ampB=B;st.ampM=hit&&hit.base?hit.base.m:M;st.bridge=!!(hit&&hit.base);st.ampRev=null;applyAmp();setK(+b.dataset.k);useSels(b.dataset.sel,+b.dataset.k);render()};
 $('sugS').onclick=e=>{if(e.target.closest('[data-open]')){st.sugCol=false;render();return}const t=e.target.closest('[data-tf]');if(t){st.sugT=t.dataset.tf;render();return}const b=e.target.closest('[data-spk]');if(!b)return;const t0=decodeURIComponent(b.dataset.spk),B=t0.slice(0,t0.indexOf('|')),M=t0.slice(t0.indexOf('|')+1);st.useModel=true;st.brand=B;st.model=M;applyModel();setK(+b.dataset.k);st.sel=null;useSels(b.dataset.sel,+b.dataset.k);render()};
-function useSels(t,k){const ids=(t||'').split(',').filter(Boolean);if(!ids.length||st.multi)return;if(st.allCh){const sz=dist(st.n,Math.max(1,Math.min(k,st.n)));st.CG=sz.map((n,i)=>({n,sel:ids[i]||null}))}else st.sel=ids[0]}
+function useSels(t,k){const ids=(t||'').split(',').filter(Boolean);if(!ids.length||st.multi||st.chMod)return;if(st.allCh){const sz=dist(st.n,Math.max(1,Math.min(k,st.n)));st.CG=sz.map((n,i)=>({n,sel:ids[i]||null}))}else st.sel=ids[0]}
 function setK(k){st.sugCol=true;if(st.multi)return;if(st.allCh){st.sel=null;return}const N=sugN();st.sugK=k>1?{total:N,k}:null;st.n=N/k;st.sel=null}
 $('aTog').onclick=()=>{st.useAmp=!st.useAmp;if(st.useAmp)applyAmp();render()};
 $('ampB').onchange=e=>{st.ampB=e.target.value;st.ampM='';st.bridge=false;render()};
 $('ampM').onchange=e=>{st.ampM=e.target.value;st.bridge=false;st.ampRev=null;applyAmp();render()};
+$('ampQ').oninput=e=>{st.ampQ=e.target.value;render()};
+$('ampQz').onchange=e=>{st.ampQz=e.target.value;render()};
+$('ampQR').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const t0=decodeURIComponent(b.dataset.q),B=t0.slice(0,t0.indexOf('|')),M=t0.slice(t0.indexOf('|')+1),hit=ampPool().find(a=>a.b===B&&a.m===M);if(!hit)return;st.useAmp=true;st.ampB=B;st.ampM=hit.base?hit.base.m:M;st.bridge=!!hit.base;st.ampRev=null;applyAmp();render()};
+$('chTog').onclick=()=>{st.chMod=!st.chMod;st.chSum=undefined;if(st.chMod){st.sel=null}else{st.CG=null}render()};
+$('chList').onclick=e=>{const d=e.target.closest('[data-cqd]'),p=e.target.closest('[data-cqi]');if(!d&&!p)return;const RW=chRows(),i=+(d||p).dataset[d?'cqd':'cqi'],g=RW[i];if(!g)return;g.q=Math.max(0,Math.min(99,(+g.q||0)+(d?-1:1)));render()};
+$('chList').oninput=e=>{const n=e.target.closest('[data-cqn]');if(!n)return;const g=chRows()[+n.dataset.cqn];if(g){g.q=n.value===''?0:+n.value;render()}};
+$('chList').onchange=e=>{const b=e.target.closest('[data-cqb]'),m=e.target.closest('[data-cqm]');const RW=chRows();if(b){const g=RW[+b.dataset.cqb];if(g){g.mb=b.value;g.mm='';g.sel=null;render()}}else if(m){const g=RW[+m.dataset.cqm];if(g){g.mm=m.value;g.sel=null;render()}}};
 $('flexTog').onclick=()=>{st.flex=!st.flex;render()};
 $('appChips').onclick=e=>{const b=e.target.closest('[data-app]');if(b){st.app=b.dataset.app;render()}};
 $('sysBtn').onclick=()=>{SYS=sysBuild();$('sysOut').innerHTML=sysHTML();$('sysOut').scrollIntoView({block:'nearest',behavior:'smooth'})};
@@ -1470,9 +1507,9 @@ function buildPdf(jpgs){
   push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
   return new Blob(parts,{type:'application/pdf'});
 }
-async function roomEach(fn){projCab();const keep={n:st.n,sel:st.sel,cur,cabL:st.cabL,cabD:st.cabD},R=groups(),out=[];
+async function roomEach(fn){projCab();const keep={n:st.n,sel:st.sel,cur,cabL:st.cabL,cabD:st.cabD,mk:mSnap()},R=groups(),out=[];
   try{for(let i=0;i<R.length;i++){const {c}=roomPick(R[i]);if(st.trafo)renderTrafo();else{cur=c;draw(c)}RL=`${R[i].lbl} · `;out.push(await fn(i))}}
-  finally{RL='';PGO=0;PGT=0;st.n=keep.n;st.sel=keep.sel;cur=keep.cur;st.cabL=keep.cabL;st.cabD=keep.cabD;render()}return out}
+  finally{RL='';PGO=0;PGT=0;st.n=keep.n;st.sel=keep.sel;cur=keep.cur;st.cabL=keep.cabL;st.cabD=keep.cabD;Object.assign(st,keep.mk);GRPACT=false;render()}return out}
 async function stackJpg(blobs){const ims=[];for(const b of blobs){const im=new Image();im.src=URL.createObjectURL(b);await im.decode();ims.push(im)}
   const W=Math.max(...ims.map(i=>i.naturalWidth)),H=ims.reduce((a,i)=>a+i.naturalHeight+20,0),cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
   let y=0;ims.forEach(i=>{x.drawImage(i,0,y);y+=i.naturalHeight;x.fillStyle='#111418';x.fillRect(0,y+8,W,4);y+=20;URL.revokeObjectURL(i.src)});return new Promise(r=>cv.toBlob(r,'image/jpeg',0.6))}
