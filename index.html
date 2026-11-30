@@ -179,7 +179,7 @@ li.caut{color:#8a6a00;font-weight:600}
 <button type="button" class="tog" id="mrTog" role="switch" aria-checked="false"><span class="sw"></span><span>Várias salas (multiroom)</span></button>
 <div id="mrOpts" hidden><label for="nr" class="lbl" style="margin-top:12px">Número de salas</label>
 <div class="step"><button type="button" id="rMinus" aria-label="Menos salas">−</button><input type="number" id="nr" min="2" max="12" inputmode="numeric"><button type="button" id="rPlus" aria-label="Mais salas">+</button></div>
-<div id="rList" class="rlist"></div><p class="unit" style="margin:6px 0 0">Cada sala usa um canal (zona) do amplificador; se sobrarem canais, as salas maiores podem receber mais de um.</p></div></div>
+<div id="rList" class="rlist"></div><button type="button" class="tog" id="stTog" role="switch" aria-checked="false" style="margin-top:10px"><span class="sw"></span><span>Salas em estéreo (2 canais por sala: L e R)</span></button><p class="unit" id="stNote" style="margin:6px 0 0"></p></div></div>
 <div class="field" id="nBox"><label for="n">Quantidade de alto-falantes</label>
 <div class="step"><button type="button" id="nMinus" aria-label="Diminuir">−</button><input type="number" id="n" min="1" max="32" value="4" inputmode="numeric"><button type="button" id="nPlus" aria-label="Aumentar">+</button></div></div>
 <div class="field"><span class="lbl">Impedância de cada alto-falante</span>
@@ -354,7 +354,8 @@ const rScore=r=>{const A=AP();return r>=A.lo&&r<=A.hi?Math.abs(r-A.c)*.1:1+(r<A.
 const divs=n=>{const o=[];for(let k=1;k<=n;k++)if(n%k===0)o.push(k);return o};
 // distribui canais sobrando para as salas que precisam (so divisoes exatas, para cada canal ficar igual)
 const roomM=r=>r&&r.mb&&r.mm?allModels().find(x=>x.b===r.mb&&x.m===r.mm)||null:null;
-function mrEval(av,z,pk,mn,mx,C,ign){const R=rooms(),nr=R.length,ev=(r,k)=>{const m=ign?null:roomM(r);return withSt(roomCab(r),()=>split(av,1,r.n/k,m&&m.z?m.z:z,m&&m.p?m.p:pk,mn,mx))};
+function mrEval(av,z,pk,mn,mx,C,ign,fk){const R=rooms(),nr=R.length,ev=(r,k)=>{const m=ign?null:roomM(r);return withSt(roomCab(r),()=>split(av,1,r.n/k,m&&m.z?m.z:z,m&&m.p?m.p:pk,mn,mx))};
+  if(fk){const ks=R.map(r=>r.n%fk===0?fk:1),xs=R.map((r,i)=>ev(r,ks[i]));if(xs.some(x=>!x))return null;xs.forEach((x,i)=>x.kr=ks[i]);const w=xs.reduce((a,b)=>b.sc>a.sc?b:a);return {xs,ks,w,sc:w.sc,r:w.r,used:ks.reduce((a,b)=>a+b,0)}}
   const ks=R.map(()=>1),xs=R.map(r=>ev(r,1));let spare=Math.max(0,(C||nr)-nr);
   while(spare>0){let best=null;
     R.forEach((r,i)=>{const cs=xs[i]?xs[i].sc:1e9;if(cs<1)return;
@@ -371,7 +372,7 @@ function sugAmpsMr(){
     return L.length?{L,head:`Multicanais de linha para ${nr} salas (um canal por sala):`}:{msg:`Nenhum amplificador de linha cadastrado tem ${nr} canais com ${fmt(need)} W cada.`}}
   if(!pk)return {msg:'Informe a potência de cada alto-falante para sugerir amplificadores.'};
   const L=[];
-  ampPool().forEach(a=>{if((!a.p8&&!a.p4)||chOf(a)<nr)return;const e=mrEval(avOf(a),st.z,pk,a.p2?2:(a.p4===0?8:4),8,chOf(a));if(!e)return;
+  ampPool().forEach(a=>{const sz=stereoFor(a);if((!a.p8&&!a.p4)||chOf(a)<(sz?2*nr:nr))return;const e=mrEval(avOf(a),st.z,pk,a.p2?2:(a.p4===0?8:4),8,chOf(a),0,sz?2:0);if(!e)return;
     L.push({a,sc:e.sc,r:e.r,sub:`${chOf(a)} canais${e.used>nr?` (usa ${e.used})`:''} · ${mrSub(e.xs)}`,tag:rTag(e.r)})});
   L.sort((x,y)=>x.sc-y.sc||powT(x.a)-powT(y.a));
   return L.length?{L:L.slice(0,8),head:`Multicanais para ${nr} salas (${st.app==='leve'?'sonorização leve':'ideal'}: ${AP().txt} em cada sala; canais que sobram reforçam as salas maiores):`}:{msg:`Nenhum multicanal cadastrado com ${nr} canais atende todas as salas com folga.`}}
@@ -460,11 +461,11 @@ const AMPS=[
  {b:'Loud',m:'STA 2150 Streaming (2 canais)',p8:null,p4:150,p2:0,note:'manual: 150 W por canal em 4 Ω'},
  {b:'Loud',m:'STA 475 Streaming (4 canais)',p8:null,p4:75,p2:0,note:'manual: 75 W por canal em 4 Ω'},
  {b:'Loud',m:'STA 875 Streaming (8 canais)',p8:null,p4:75,p2:0,note:'75 W por canal em 4 Ω'},
- {b:'AAT',m:'PM-1 G2 (2 canais)',ch:'2 canais',p8:null,p4:90,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
- {b:'AAT',m:'PM-2 G2 (2 canais)',ch:'2 canais',p8:null,p4:250,p2:0,note:'tabela AAT: 250 W por canal em 4 Ω'},
- {b:'AAT',m:'PM-4 G2 (4 canais)',ch:'4 canais',p8:null,p4:90,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
- {b:'AAT',m:'PM-5 G2 (2 canais)',ch:'2 canais',p8:null,p4:175,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
- {b:'AAT',m:'PA-60 (2 canais)',ch:'2 canais',p8:null,p4:15,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
+ {b:'AAT',m:'PM-1 G2 (2 canais)',ch:'2 canais',p8:null,p4:180,p2:0,note:'site AAT: 360 W RMS de potência máxima (pico) no total = 2 × 180 W; carga de 4 a 8 Ω'},
+ {b:'AAT',m:'PM-2 G2 (2 canais)',ch:'2 canais',p8:null,p4:250,p2:0,note:'site AAT: 500 W RMS de potência máxima (pico) no total = 2 × 250 W em 4 Ω'},
+ {b:'AAT',m:'PM-4 G2 (4 canais)',ch:'4 canais',p8:null,p4:180,p2:0,note:'site AAT: 720 W RMS de potência máxima (pico) no total = 4 × 180 W; carga de 4 a 8 Ω'},
+ {b:'AAT',m:'PM-5 G2 (2 canais)',ch:'2 canais',p8:null,p4:175,p2:0,note:'site AAT: 350 W RMS de potência máxima (pico) no total = 2 × 175 W; carga de 4 a 8 Ω'},
+ {b:'AAT',m:'PA-60 (2 canais)',ch:'2 canais',p8:null,p4:30,p2:0,note:'site AAT: 30 W RMS contínuos em 4 Ω e 60 W RMS máximos (pico) no total = 30 W por canal'},
  {b:'AAT',m:'PA-200 (2 canais)',ch:'2 canais',p8:null,p4:60,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
  {b:'AAT',m:'PM-6 CI (1 canal)',ch:'1 canal',p8:null,p4:100,p2:0,v70:100,note:'4 a 8 Ω ou linha 70/100 V (100 W)'},
  {b:'AAT',m:'PM-7 CI (2 canais)',ch:'2 canais',p8:null,p4:100,p2:0,v70:100,note:'4 a 8 Ω ou linha 70/100 V (100 W por canal)'},
@@ -472,44 +473,57 @@ const AMPS=[
  {b:'AAT',m:'PM-9 CI (2 canais)',ch:'2 canais',p8:null,p4:200,p2:0,v70:200,note:'4 a 8 Ω ou linha 70/100 V (200 W por canal)'},
  {b:'AAT',m:'PM-10 CI (2 canais)',ch:'2 canais',p8:null,p4:100,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
  {b:'AAT',m:'PM-11 CI (2 canais)',ch:'2 canais',p8:null,p4:200,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
- {b:'AAT',m:'MA-1 G2 mixer (1 canal)',ch:'1 canal',p8:null,p4:100,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
- {b:'AAT',m:'MA-2 G2 mixer (1 canal)',ch:'1 canal',p8:null,p4:200,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
- {b:'AAT',m:'MA-3 G2 mixer (1 canal)',ch:'1 canal',p8:0,p4:0,p2:0,v70:100,note:'só linha 70 V: 100 W (50 Ω)'},
- {b:'AAT',m:'MA-4 G2 mixer (1 canal)',ch:'1 canal',p8:0,p4:0,p2:0,v70:200,note:'só linha 70 V: 200 W (25 Ω)'},
- {b:'AAT',m:'BTA-1 G2 (2 canais)',ch:'2 canais',p8:20,p4:30,p2:0,note:'até 2 caixas de 8 Ω por canal'},
- {b:'AAT',m:'Connect BT + HDMI ARC (2 canais)',ch:'2 canais',p8:20,p4:30,p2:0,note:'até 2 caixas de 8 Ω por canal'},
- {b:'AAT',m:'BTA-2 G2 (2 canais)',ch:'2 canais',p8:null,p4:15,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 8 Ω'},
- {b:'AAT',m:'BTA-3 (2 canais)',ch:'2 canais',p8:null,p4:30,p2:0,note:'2 × 30 W (L/R) + 60 W para subwoofer; impedância mínima 4 Ω'},
- {b:'AAT',m:'AC-1 G2 (2 canais)',ch:'2 canais',p8:null,p4:60,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω'},
- {b:'AAT',m:'PMR-1 G2 (8 canais)',ch:'8 canais',p8:null,p4:80,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω'},
- {b:'AAT',m:'PMR-2 G2 (4 canais)',ch:'4 canais',p8:null,p4:80,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω'},
- {b:'AAT',m:'PMR-3 (2 canais)',ch:'2 canais',p8:null,p4:50,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω'},
- {b:'AAT',m:'PMR-4 G4 (8 canais)',ch:'8 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-5 G4 (12 canais)',ch:'12 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-6 G4 (8 canais)',ch:'8 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-7 G4 (12 canais)',ch:'12 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-8 G4 (4 canais)',ch:'4 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-9 G4 (8 canais)',ch:'8 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-10 G4 (12 canais)',ch:'12 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-11 G4 (8 canais)',ch:'8 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-12 G4 (12 canais)',ch:'12 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-13 G4 (4 canais)',ch:'4 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-14 G4 (8 canais)',ch:'8 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-15 G4 (12 canais)',ch:'12 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-16 G4 (4 canais)',ch:'4 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-17 G5 (8 canais)',ch:'8 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
- {b:'AAT',m:'PMR-18 G5 (12 canais)',ch:'12 canais',p8:null,p4:100,p2:0,br:{p8:200,p4:0,est:1},note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
+ {b:'AAT',m:'MA-1 G2 mixer (1 canal)',ch:'1 canal',p8:null,p4:200,p2:0,note:'site AAT: 200 W RMS máximos (pico) em 4 Ω'},
+ {b:'AAT',m:'MA-2 G2 mixer (1 canal)',ch:'1 canal',p8:null,p4:400,p2:0,note:'site AAT: 400 W RMS máximos (pico) em 4 Ω'},
+ {b:'AAT',m:'MA-3 G2 mixer (1 canal)',ch:'1 canal',p8:0,p4:0,p2:0,v70:200,note:'só linha 70 V: 200 W RMS máximos (pico), cerca de 25 Ω'},
+ {b:'AAT',m:'MA-4 G2 mixer (1 canal)',ch:'1 canal',p8:0,p4:0,p2:0,v70:400,note:'só linha 70 V: 400 W RMS máximos (pico), cerca de 12 Ω'},
+ {b:'AAT',m:'BTA-1 G2 (2 canais)',ch:'2 canais',p8:20,p4:30,p2:0,note:'site AAT: 30 W RMS contínuos e 60 W RMS máximos (pico) no total em 4 Ω; em 8 Ω 20 e 40 W; valores de pico por canal; até 2 caixas de 8 Ω por canal'},
+ {b:'AAT',m:'Connect BT + HDMI ARC (2 canais)',ch:'2 canais',p8:20,p4:30,p2:0,note:'site AAT: máximos de 60 W em 4 Ω e 40 W em 8 Ω no total (pico por canal: 30 e 20 W); até 2 caixas de 8 Ω por canal'},
+ {b:'AAT',m:'BTA-2 G2 (2 canais)',ch:'2 canais',p8:null,p4:30,p2:0,note:'site AAT: 30 W RMS contínuos e 60 W RMS máximos (pico) no total em 4 Ω = 30 W de pico por canal; impedância mínima 4 Ω'},
+ {b:'AAT',m:'BTA-3 (2 canais)',ch:'2 canais',p8:null,p4:30,p2:0,note:'site AAT: L/R 2 × 30 W RMS máximos (pico) e 1 × 60 W de pico para subwoofer; impedância mínima 4 Ω'},
+ {b:'AAT',m:'AC-1 G2 (2 canais)',ch:'2 canais',p8:null,p4:120,p2:0,note:'site AAT: 240 W RMS máximos (pico) = 2 × 120 W em 4 Ω (60 W contínuos por canal); caixas de 4 a 16 Ω'},
+ {b:'AAT',m:'PMR-1 G2 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:160,p2:0,note:'site AAT: potência RMS máxima (pico) de 1.280 W no total = 160 W por canal; carga de 4 a 16 Ω'},
+ {b:'AAT',m:'PMR-2 G2 (4 canais)',ch:'4 canais',zn:1,p8:null,p4:160,p2:0,note:'site AAT: potência RMS máxima (pico) de 640 W no total = 160 W por canal; carga de 4 a 16 Ω'},
+ {b:'AAT',m:'PMR-3 (2 canais)',ch:'2 canais',zn:1,p8:null,p4:100,p2:0,note:'site AAT: potência RMS máxima (pico) de 200 W no total = 100 W por canal; carga de 4 a 16 Ω'},
+ {b:'AAT',m:'PMR-4 G4 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-5 G4 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-6 G4 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-7 G4 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-8 G4 (4 canais)',ch:'4 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-9 G4 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-10 G4 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-11 G4 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-12 G4 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-13 G4 (4 canais)',ch:'4 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-14 G4 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-15 G4 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-16 G4 (4 canais)',ch:'4 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-17 G5 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0},note:'site AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); em bridge 400 W de pico em 8 Ω (200 W contínuos); carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
+ {b:'AAT',m:'PMR-4 G5 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-5 G5 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-6 G5 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-7 G5 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-8 G5 (4 canais)',ch:'4 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-9 G5 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-10 G5 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-11 G5 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-12 G5 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-13 G5 (4 canais)',ch:'4 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-14 G5 (8 canais)',ch:'8 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-15 G5 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-16 G5 (4 canais)',ch:'4 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0,est:1},note:'site AAT (G5): potência RMS máxima total ÷ canais = 200 W de pico por canal em 4 Ω (100 W contínuos); carga de 4 a 16 Ω; bridge 400 W de pico em 8 Ω (estimado, confirme no manual)'},
+ {b:'AAT',m:'PMR-18 G5 (12 canais)',ch:'12 canais',zn:1,p8:null,p4:200,p2:0,br:{p8:400,p4:0},note:'site AAT: 200 W RMS máximos (pico) por canal em 4 Ω (100 W contínuos); em bridge 400 W de pico em 8 Ω (200 W contínuos); carga de 4 a 16 Ω (8 a 32 Ω em bridge)'},
  {b:'AAT',m:'PMRH-2 (2 canais)',ch:'2 canais',p8:null,p4:500,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω; em bridge faz linha de 100 V'},
  {b:'AAT',m:'PMRH-4 (4 canais)',ch:'4 canais',p8:null,p4:500,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω; em bridge faz linha de 100 V'},
  {b:'AAT',m:'PMRH-6 (6 canais)',ch:'6 canais',p8:null,p4:500,p2:0,note:'tabela AAT: potência contínua por canal, carga de 4 a 16 Ω; em bridge faz linha de 100 V'},
  {b:'WaveOne',m:'WAMP100W (2 canais)',ch:'2 canais',p8:25,p4:50,p2:0,note:'Wi-Fi e Bluetooth; até 8 caixas no total'},
  {b:'WaveOne',m:'WAMP200 (2 canais)',ch:'2 canais',p8:100,p4:125,p2:0,br:{p8:225,p4:0},note:'até 12 caixas no total'},
- {b:'WaveOne',m:'WMR 46 (4 zonas, 8 canais)',ch:'8 canais',p8:null,p4:25,p2:0,br:{p8:100,p4:0},note:'multiroom: 25 W por canal em estéreo; o catálogo não informa a impedância, considere 4 Ω mínimo'},
- {b:'WaveOne',m:'WMR 46W (4 zonas, 8 canais)',ch:'8 canais',p8:null,p4:25,p2:0,br:{p8:100,p4:0},note:'multiroom: 25 W por canal em estéreo; o catálogo não informa a impedância, considere 4 Ω mínimo'},
- {b:'WaveOne',m:'WMR 66W (6 zonas, 12 canais)',ch:'12 canais',p8:null,p4:25,p2:0,br:{p8:100,p4:0},note:'multiroom: 25 W por canal em estéreo; o catálogo não informa a impedância, considere 4 Ω mínimo'},
+ {b:'WaveOne',m:'WMR 46 (4 zonas, 8 canais)',ch:'8 canais',zn:1,p8:null,p4:25,p2:0,br:{p8:100,p4:0},note:'multiroom: 25 W por canal em estéreo; o catálogo não informa a impedância, considere 4 Ω mínimo'},
+ {b:'WaveOne',m:'WMR 46W (4 zonas, 8 canais)',ch:'8 canais',zn:1,p8:null,p4:25,p2:0,br:{p8:100,p4:0},note:'multiroom: 25 W por canal em estéreo; o catálogo não informa a impedância, considere 4 Ω mínimo'},
+ {b:'WaveOne',m:'WMR 66W (6 zonas, 12 canais)',ch:'12 canais',zn:1,p8:null,p4:25,p2:0,br:{p8:100,p4:0},note:'multiroom: 25 W por canal em estéreo; o catálogo não informa a impedância, considere 4 Ω mínimo'},
  {b:'Phase',m:'P3-35 (3 canais)',ch:'3 canais',p8:35,p4:40,p2:0,note:'modo 3 canais; Bluetooth e decodificação Dolby Digital'},
  {b:'Phase',m:'P3-35 em 2 canais',ch:'2 canais',p8:50,p4:55,p2:0,note:'modo 2 canais'},
- {b:'Phase',m:'P350 (1 canal)',ch:'1 canal',p8:225,p4:350,p2:0,note:'mono, carga de 4 a 16 Ω; modos sub, LFE e faixa ampla'},
+ {b:'Phase',m:'P350 (1 canal)',ch:'1 canal',p8:400,p4:700,p2:0,note:'ficha Phase/Rockustics: 350 W RMS e 700 W de pico em 4 Ω; 225 W RMS e 400 W de pico em 8 Ω; mono, carga de 4 a 16 Ω; modos sub, LFE e faixa ampla'},
  {b:'Phase',m:'OS-440 (4 canais)',ch:'4 canais',p8:null,p4:40,p2:0,br:{p8:80,p4:0},note:'amplificador outdoor com Wi-Fi e Bluetooth: 40 W por canal em 4 Ω'},
  {b:'Kaz',m:'KWA 30.2 Streaming (2 canais)',ch:'2 canais',p8:18,p4:35,p2:0,note:'streaming multiroom: 2 × 35 W em 4 Ω, 2 × 18 W em 8 Ω'},
  {b:'Kaz',m:'KWA 50.2 Streaming (2 canais)',ch:'2 canais',p8:null,p4:35,p2:0,note:'a tabela informa 2 × 35 W, igual ao 30.2: confirmar com a Kaz'},
@@ -616,7 +630,7 @@ function renderAmp(){
   if(!st.trafo){labs[2].hidden=!!(a&&!a.p2);labs[1].hidden=!!(a&&a.p4===0)}
   $('pch4').placeholder=!a&&!st.flex&&+st.pch?`≈${fmt(+st.pch*1.6)}`:'W';$('pch').placeholder=a&&a.p8==null&&a.p4?`≈${fmt(a.p4/1.6)}`:'W';
   $('pch2').placeholder=!a&&!st.flex&&+st.pch?'—':'W';
-  if(!st.trafo)$('pchNote').textContent=a?`Valores da ficha do ${a.b} ${a.m}.`:st.flex?'Amplificador flex: a mesma potência em 8, 4 e 2 Ω.':'Valores da ficha, em watts por canal. Se 4 Ω ficar vazio, o app estima 1,6× a potência de 8 Ω (não é sempre o dobro). Deixe 2 Ω vazio se o amplificador não trabalha nessa impedância.';
+  if(!st.trafo)$('pchNote').textContent=a?`Valores da ficha do ${a.b} ${a.m} (potência de pico, quando a ficha informa contínua e pico).`:st.flex?'Amplificador flex: a mesma potência em 8, 4 e 2 Ω.':'Valores da ficha, em watts por canal. Se 4 Ω ficar vazio, o app estima 1,6× a potência de 8 Ω (não é sempre o dobro). Deixe 2 Ω vazio se o amplificador não trabalha nessa impedância.';
 }
 function power(c){
   const k=cable(c),pc=pcOf(c)*(k?1-k.loss:1),pk=+st.pspk||0,o={slot:pc?pc/c.slots:0};
@@ -1207,11 +1221,16 @@ const resHTML=c=>`<div class="rhead"><div class="big">${fmt(c.zt+cabR())} Ω</di
 function sugD(r){if(r.n<2||!(+r.L>0&&+r.W>0))return 0;let d;if(st.mount==='sobrepor'){const l=wallLayout(r.n,+r.L,+r.W,st.uni!==false);d=st.uni!==false?l.dx:l.dy}else{const l=layout(r.n,+r.L,+r.W,'auto',0);d=Math.max(l.dx,l.dy)}return Math.round(d*10)/10}
 const hasV=v=>v!==''&&v!=null;
 function roomCab(r){return {cabL:hasV(r.cabL)?r.cabL:st.cabL,cabD:hasV(r.cabD)?r.cabD:(r.isCh?st.cabD:sugD(r))}}
-const grpTot=r=>{const c=roomCab(r);return (+c.cabL||0)?(+c.cabL)+Math.max(0,r.n-1)*(+c.cabD||0):0};
-const cabList=()=>st.multi?rooms():(acOn()?chGroups():[]);
+const grpTot=r=>{const c=roomCab(r),k=r.k||1;return (+c.cabL||0)?k*((+c.cabL)+Math.max(0,r.n/k-1)*(+c.cabD||0)):0};
+const cabList=()=>st.multi?(stereoKs(),rooms()):(acOn()?chGroups():[]);
 let PROJTOT=0,PROJN=0;const projCab=()=>{const L=cabList();PROJN=L.length;PROJTOT=L.reduce((s,r)=>s+grpTot(r),0);return PROJTOT};
 function roomPick(R){GRPACT=true;Object.assign(st,roomCab(R));chApply(R);st.n=st.multi?R.n/(R.k||1):R.n;st.sel=R.sel;const list=configs();if(!list.find(x=>x.id===st.sel))st.sel=list[0].id;R.sel=st.sel;return {list,c:list.find(x=>x.id===st.sel)}}
-function ampChk(){const a=curAmp(),R=rooms(),nr=R.length;if(!a)return '';const ch=chOf(a),u=R.reduce((s,r)=>s+(r.k||1),0);return ch>=nr?`<li class="ok">${a.b} ${a.m}: ${ch} canais para ${nr} salas${u>nr?`, ${u} em uso (as salas maiores recebem mais de um canal)`:', um canal por sala'}${ch>u?` (sobra${ch-u>1?"m":""} ${ch-u})`:''}.</li>`:`<li class="warn">${a.b} ${a.m} tem ${ch} ${ch>1?'canais':'canal'} para ${nr} salas: falta${nr-ch>1?'m':''} ${nr-ch} ${nr-ch>1?'canais':'canal'}. Use um multicanal maior ou mais um amplificador.</li>`}
+function ampChk(){const a=curAmp(),R=rooms(),nr=R.length;if(!a)return '';const ch=chOf(a),u=R.reduce((s,r)=>s+(r.k||1),0);
+  if(a.isBr){const fis=ch*2;return ch>=nr?`<li class="ok">${a.b} ${a.m}: os ${fis} canais viram ${ch} canais em bridge (um par L+R vira um canal), um por sala${ch>u?` (sobra${ch-u>1?'m':''} ${ch-u})`:''}.</li>`:`<li class="warn">${a.b} ${a.m} tem ${ch} ${ch>1?'canais':'canal'} em bridge para ${nr} salas: falta${nr-ch>1?'m':''} ${nr-ch} ${nr-ch>1?'canais':'canal'}.</li>`}
+  if(stereoOn()){const odd=R.map((r,i)=>r.n%2?`sala ${i+1}`:'').filter(Boolean);
+    if(ch<2*nr)return `<li class="warn">${a.b} ${a.m}: ${ch} canais = ${Math.floor(ch/2)} zonas estéreo para ${nr} salas (cada sala usa 2 canais, L e R): falta${nr-Math.floor(ch/2)>1?'m':''} ${nr-Math.floor(ch/2)} ${nr-Math.floor(ch/2)>1?'zonas':'zona'}. Use um amplificador maior, o modo bridge ou desligue "Salas em estéreo".</li>`;
+    return `<li class="ok">${a.b} ${a.m}: ${ch} canais = ${ch/2} zonas estéreo, ${nr} em uso (cada sala usa 2 canais: L e R)${ch>2*nr?` (sobra${(ch-2*nr)/2>1?'m':''} ${(ch-2*nr)/2} ${(ch-2*nr)/2>1?'zonas':'zona'})`:''}.</li>`+(odd.length?`<li class="warn">${odd.join(', ')}: quantidade ímpar de alto-falantes não divide igual entre L e R. Esta sala foi calculada com um canal só; use quantidade par para o estéreo.</li>`:'')}
+  return ch>=nr?`<li class="ok">${a.b} ${a.m}: ${ch} canais para ${nr} salas${u>nr?`, ${u} em uso (as salas maiores recebem mais de um canal)`:', um canal por sala'}${ch>u?` (sobra${ch-u>1?"m":""} ${ch-u})`:''}.</li>`:`<li class="warn">${a.b} ${a.m} tem ${ch} ${ch>1?'canais':'canal'} para ${nr} salas: falta${nr-ch>1?"m":""} ${nr-ch} ${nr-ch>1?'canais':'canal'}. Use um multicanal maior ou mais um amplificador.</li>`}
 const acOn=()=>!!st.allCh&&!st.multi;
 const acCh=()=>{const a=curAmp();return a?chOf(a):Math.max(1,Math.min(16,+st.acMan||2))};
 let GRPACT=false;
@@ -1227,10 +1246,16 @@ function chGroups(){if(!Array.isArray(st.CG))st.CG=[];
     st.chSum=sum;if(!GRPACT)st.n=sum;return st.CG.slice(0,A).filter(g=>g.n>0)}
   const k=Math.max(1,Math.min(acCh(),st.n)),b=Math.floor(st.n/k),x=st.n%k;
   for(let i=0;i<k;i++){const n=b+(i<x?1:0);if(!st.CG[i])st.CG[i]={};if(st.CG[i].n!==n){st.CG[i].n=n;st.CG[i].sel=null}st.CG[i].isCh=true;st.CG[i].lbl=`Canal ${i+1}`}return st.CG.slice(0,k)}
-function roomKsCur(){const R=rooms(),a=curAmp(),pk=+st.pspk||0;let ks=R.map(()=>1);
+const stereoFor=a=>!!(st.multi&&!st.trafo&&a&&!a.isBr&&(st.stereo===undefined?!!a.zn:!!st.stereo));
+const stereoOn=()=>stereoFor(curAmp());
+function stereoKs(){const R=rooms(),a=curAmp();if(!stereoOn()||chOf(a)<2*R.length)return null;const ks=R.map(r=>r.n>0&&r.n%2===0?2:1);R.forEach((r,i)=>r.k=ks[i]);return ks}
+function roomKsCur(){{const sk=stereoKs();if(sk)return sk}const R=rooms(),a=curAmp(),pk=+st.pspk||0;let ks=R.map(()=>1);
   if(a&&!st.trafo&&pk&&chOf(a)>R.length&&R.every(r=>r.n>0)){const e=mrEval(avOf(a),st.z,pk,st.min,st.max,chOf(a));if(e)ks=e.ks}return ks}
-function groups(){if(!st.multi)return acOn()?chGroups():[];const R=rooms(),ks=roomKsCur();return R.map((r,i)=>(r.k=ks[i],r.lbl=r.k>1?`Sala ${i+1} (${r.k} canais × ${r.n/r.k} caixas)`:`Sala ${i+1}`,r))}
-const chTxt=(r,i)=>{if(!st.multi)return `canal ${i+1} do amplificador`;const R=rooms();let c0=1;for(let j=0;j<i;j++)c0+=R[j].k||1;const k=r.k||1;return k>1?`canais ${c0} a ${c0+k-1} do amplificador, ${r.n/k} caixas em cada: ligue igual nos ${k} canais`:`canal ${c0} do amplificador`};
+function groups(){if(!st.multi)return acOn()?chGroups():[];const R=rooms(),ks=roomKsCur();return R.map((r,i)=>(r.k=ks[i],r.lbl=r.k>1?(stereoOn()&&r.k===2?`Sala ${i+1} (L e R · ${r.n/2} caixas em cada)`:`Sala ${i+1} (${r.k} canais × ${r.n/r.k} caixas)`):`Sala ${i+1}`,r))}
+const chTxt=(r,i)=>{if(!st.multi)return `canal ${i+1} do amplificador`;const R=rooms(),a=curAmp(),br=!!(a&&a.isBr);let c0=1;for(let j=0;j<i;j++)c0+=R[j].k||1;const k=r.k||1;
+  if(br)return k>1?`canais ${2*c0-1} a ${2*(c0+k-1)} do amplificador em bridge (${k} canais em bridge, ${r.n/k} caixas em cada)`:`canais ${2*c0-1} e ${2*c0} do amplificador em bridge (1 canal em bridge)`;
+  if(stereoOn()){const z=2*i+1;return k===2?`canal L (${z}) e canal R (${z+1}) do amplificador, ${r.n/2} caixas em cada: ligue igual nos dois`:`canal L (${z}) do amplificador; o canal R (${z+1}) da mesma zona fica sem uso`}
+  return k>1?`canais ${c0} a ${c0+k-1} do amplificador, ${r.n/k} caixas em cada: ligue igual nos ${k} canais`:`canal ${c0} do amplificador`};
 function renderRooms(){
   projCab();const keep={n:st.n,sel:st.sel,cur,cabL:st.cabL,cabD:st.cabD,mk:mSnap()},R=groups(),ac=acOn();let html='',sum='',need=false;
   R.forEach((r,i)=>{const {list,c}=roomPick(r);need=need||st.need;let res,fig,op='';
@@ -1263,6 +1288,8 @@ ${r.n>1?`<label class="unit">Distância entre os alto-falantes<div class="range"
         return `<div class="rrow" style="flex-direction:column;align-items:stretch;gap:6px"><b>Canal ${i+1}</b><div class="range"><div class="step"><button type="button" data-cqd="${i}" aria-label="Menos">−</button><input type="number" min="0" max="99" value="${g.q}" data-cqn="${i}" inputmode="numeric"><button type="button" data-cqi="${i}" aria-label="Mais">+</button></div><span class="unit">caixas</span></div>
 <select data-cqb="${i}" aria-label="Marca da caixa do canal ${i+1}"><option value="">Modelo do projeto (campo de caixas acima)</option>${bs.map(b=>`<option${b===g.mb?' selected':''}>${b}</option>`).join('')}</select>
 ${g.mb?`<select data-cqm="${i}" aria-label="Modelo da caixa do canal ${i+1}"><option value="">Escolha o modelo</option>${ms.map(x=>`<option value="${x.m.replace(/"/g,'&quot;')}"${x.m===g.mm?' selected':''}>${x.m}</option>`).join('')}</select>`:''}</div>`}).join('')}}}
+  {const ca=curAmp(),so=stereoOn();$('stTog').hidden=!on||!!(ca&&ca.isBr);$('stTog').setAttribute('aria-checked',!!so);
+    $('stNote').textContent=!on?'':ca&&ca.isBr?'Em bridge cada par L+R vira um canal único: cada sala usa um canal em bridge.':so?'Cada sala usa 2 canais do amplificador (L e R), com as caixas divididas igualmente entre eles.':'Cada sala usa um canal do amplificador; se sobrarem canais, as salas maiores podem receber mais de um.'}
   $('covRIn').hidden=!on;$('cDims').hidden=on;
   const ac=acOn(),g=on||ac;$('roomsOut').hidden=!g;$('result').hidden=g;$('optTitle').hidden=g;$('opts').hidden=g;
   $('acTog').setAttribute('aria-checked',!!st.allCh&&!on);$('acTog').disabled=on;$('acOpts').hidden=!(st.allCh||on);$('acManBox').hidden=on||!!curAmp();
@@ -1401,6 +1428,7 @@ $('chTog').onclick=()=>{st.chMod=!st.chMod;st.chSum=undefined;if(st.chMod){st.se
 $('chList').onclick=e=>{const d=e.target.closest('[data-cqd]'),p=e.target.closest('[data-cqi]');if(!d&&!p)return;const RW=chRows(),i=+(d||p).dataset[d?'cqd':'cqi'],g=RW[i];if(!g)return;g.q=Math.max(0,Math.min(99,(+g.q||0)+(d?-1:1)));render()};
 $('chList').oninput=e=>{const n=e.target.closest('[data-cqn]');if(!n)return;const g=chRows()[+n.dataset.cqn];if(g){g.q=n.value===''?0:+n.value;render()}};
 $('chList').onchange=e=>{const b=e.target.closest('[data-cqb]'),m=e.target.closest('[data-cqm]');const RW=chRows();if(b){const g=RW[+b.dataset.cqb];if(g){g.mb=b.value;g.mm='';g.sel=null;render()}}else if(m){const g=RW[+m.dataset.cqm];if(g){g.mm=m.value;g.sel=null;render()}}};
+$('stTog').onclick=()=>{st.stereo=!stereoOn();SYS=null;render()};
 $('flexTog').onclick=()=>{st.flex=!st.flex;render()};
 $('appChips').onclick=e=>{const b=e.target.closest('[data-app]');if(b){st.app=b.dataset.app;render()}};
 $('sysBtn').onclick=()=>{SYS=sysBuild();$('sysOut').innerHTML=sysHTML();$('sysOut').scrollIntoView({block:'nearest',behavior:'smooth'})};
