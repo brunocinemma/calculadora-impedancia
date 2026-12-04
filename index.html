@@ -162,6 +162,7 @@ li.caut{color:#8a6a00;font-weight:600}
 <div id="sugA" class="sug" hidden></div>
 <div id="mOpts" hidden>
 <label for="brand" class="lbl" style="margin-top:12px">Marca</label><select id="brand"></select>
+<label for="mTipo" class="lbl" style="margin-top:12px">Tipo de instalação</label><select id="mTipo"><option value="todos">Todos</option><option value="embutir">Embutir</option><option value="sobrepor">Sobrepor</option></select>
 <label for="model" class="lbl" style="margin-top:12px">Modelo</label><select id="model"></select>
 <p class="unit" id="mInfo" style="margin:8px 0 0"></p>
 <div class="banner" id="mBan" hidden style="margin:10px 0 0">LIGAÇÃO 70 V / 100 V · transformador embutido</div>
@@ -942,8 +943,9 @@ const anS=S=>S.map(s=>({h:s.h,L:s.L.map(anon).filter(Boolean)}));
 function renderModel(){
   $('mTog').setAttribute('aria-checked',!!st.useModel);$('mOpts').hidden=!st.useModel;
   $('brand').innerHTML=brands().map(b=>`<option${b===st.brand?' selected':''}>${b}</option>`).join('');
-  const ms=allModels().filter(x=>x.b===st.brand);
-  $('model').innerHTML=ms.length?`<option value="">Escolha o modelo</option>`+ms.map(x=>`<option${x.m===st.model?' selected':''}>${x.m}</option>`).join(''):'<option value="">Nenhum modelo cadastrado ainda</option>';
+  const tf=st.mTipo||'todos';$('mTipo').value=tf;
+  const ms=allModels().filter(x=>x.b===st.brand&&(tf==='todos'||x.tipo===tf));
+  $('model').innerHTML=ms.length?`<option value="">Escolha o modelo</option>`+ms.map(x=>`<option${x.m===st.model?' selected':''}>${x.m}</option>`).join(''):`<option value="">${tf==='todos'?'Nenhum modelo cadastrado ainda':'Nenhum modelo '+tf+' desta marca'}</option>`;
   const m=curModel();
   $('mInfo').textContent=m?`${m.z?`${fmt(m.z)} Ω · `:''}${m.rec?`amplificador recomendado: ${m.rec[0]} a ${m.rec[1]} W por caixa · potência usada no cálculo ≈ ${fmt(m.p)} W`:`${fmt(m.p)} W`}${m.t70&&m.t70.length?` · TAPs 70 V: ${m.t70.map(fmt).join(' / ')} W`:''}${m.t100&&m.t100.length?` · 100 V: ${m.t100.map(fmt).join(' / ')} W`:''}`:(ms.length?'':'Cadastre os modelos desta marca em "Cadastrar modelo".');
   $('mBan').hidden=!hasTaps(m);
@@ -1447,6 +1449,7 @@ $('aaSave').onclick=()=>{const b=$('aaB').value.trim(),m=$('aaM').value.trim(),p
 $('mTog').onclick=()=>{st.useModel=!st.useModel;if(st.useModel)applyModel();render()};
 $('brand').onchange=e=>{st.brand=e.target.value;st.model='';render()};
 $('model').onchange=e=>{st.model=e.target.value;applyModel();render()};
+$('mTipo').onchange=e=>{st.mTipo=e.target.value;const mm=allModels().find(x=>x.b===st.brand&&x.m===st.model);if(mm&&st.mTipo!=='todos'&&mm.tipo!==st.mTipo)st.model='';render()};
 $('tapChips').onclick=e=>{const b=e.target.closest('[data-t]');if(b){st.tap=+b.dataset.t;render()}};
 $('aSave').onclick=()=>{const num=v=>v.split('/').map(x=>parseFloat(x.replace(',','.'))).filter(x=>x>0);
   const b=$('aB').value.trim(),m=$('aM').value.trim(),z=parseFloat($('aZ').value)||0,p=parseFloat($('aP').value)||0,t70=num($('a70').value),t100=num($('a100').value);
